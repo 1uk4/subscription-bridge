@@ -1,0 +1,64 @@
+{
+  "name": "subscription-bridge",
+  "version": "0.1.0",
+  "description": "Wolfpack provider plug-in: a Claude provider and engine adapter that use a Claude Code login token.",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "main": "./dist/index.js",
+  "files": [
+    "dist",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "wolfpack": {
+    "apiVersion": 1,
+    "entry": "./dist/index.js",
+    "label": "Claude (subscription)",
+    "requiredEnv": [
+      "CLAUDE_CODE_OAUTH_TOKEN"
+    ],
+    "optionalEnv": [
+      "WOLF_DEN",
+      "PATH",
+      "HOME",
+      "TMPDIR",
+      "LANG",
+      "LC_ALL",
+      "SHELL",
+      "USER",
+      "CLAUDE_CONFIG_DIR",
+      "XDG_CONFIG_HOME",
+      "NODE_EXTRA_CA_CERTS",
+      "HTTPS_PROXY",
+      "HTTP_PROXY",
+      "NO_PROXY",
+      "https_proxy",
+      "http_proxy",
+      "no_proxy"
+    ],
+    "providers": [
+      "claude-subscription"
+    ],
+    "engineProviders": [
+      "claude-subscription-sdk"
+    ]
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.354",
+    "@earendil-works/pi-ai": "1.11.0",
+    "pi-claude-bridge-stateless": "git+https://github.com/1uk4/pi-claude-bridge.git#8a380c3987da10792b821a600086b4a85e69f08b",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}

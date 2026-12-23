@@ -1,0 +1,49 @@
+# subscription-bridge
+
+A provider plug-in for Wolfpack. It registers:
+
+- a pi model provider, `claude-subscription`, that talks to Claude through the Claude Agent SDK using a Claude Code login token (`CLAUDE_CODE_OAUTH_TOKEN`);
+- an engine adapter, `claude-subscription-sdk`, for the steps that run memory, consolidation and the KB sweep (structured extraction through the same SDK);
+- a model-picker entry "Claude (subscription)" listing the models the provider serves (no prices).
+
+It is built on `pi-claude-bridge-stateless` (pinned git dependency) and `@anthropic-ai/claude-agent-sdk`. It does not import any `@wolfpack/*` package: the host passes what it needs in `ctx.kit`.
+
+## Install (on the host that runs the wolf)
+
+`dist/` is committed, so a host needs no build step.
+
+```sh
+PLUGINS="${WOLFPACK_PLUGINS_DIR:-$WOLFPACK_HOME/plugins}"
+git clone https://github.com/1uk4/subscription-bridge.git "$PLUGINS/subscription-bridge"
+cd "$PLUGINS/subscription-bridge" && npm ci --omit=dev
+```
+
+Then:
+
+1. Make `CLAUDE_CODE_OAUTH_TOKEN` available to the wolf (and to hubd if it runs memory steps). `WOLF_DEN` (set by wolfd) tells the provider where to keep its state, under `<dirname(WOLF_DEN)>/claude-subscription/<basename(WOLF_DEN)>/`. `PATH` and `HOME` are passed through to the `claude` child.
+2. wolf.yaml: `plugins: [subscription-bridge]`, and point models at the plug-in's ids: the main tier at provider `claude-subscription`, the smart and fast tiers at provider `claude-subscription-sdk`.
+3. hubd: set `HUBD_PLUGINS=subscription-bridge` (comma-separated for several).
+
+Loading fails with a message naming the plug-in if the token is missing or an id clashes.
+
+## Requirements
+
+- A wolfpack with plug-in toolkit support (`ctx.kit`).
+- Session files kept by the old built-in provider's state dir do not carry over: this provider keeps its own state under `<dirname(WOLF_DEN)>/claude-subscription/<basename(WOLF_DEN)>/`, so earlier conversations start fresh.
+- The engine adapter's `claude` child gets the plug-in env (the manifest's `requiredEnv` and `optionalEnv`, which include `PATH`, `HOME`, proxy and certificate variables). SDK lookup still reads `NODE_PATH` from the host process.
+
+## Develop
+
+```sh
+npm ci
+npm run build        # esbuild: src/ -> dist/index.js (commit dist)
+npm run typecheck
+npm test
+WOLFPACK_REPO=/path/to/wolfpack-checkout npm test   # also loads the built dist through the host's loadPlugins
+```
+
+
+
+## Licence
+
+AGPL-3.0-or-later, like the Wolfpack code it was extracted from. See LICENSE and NOTICE.
