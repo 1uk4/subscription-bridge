@@ -31,6 +31,7 @@ Loading fails with a message naming the plug-in if the token is missing or an id
 - A wolfpack with plug-in toolkit support (`ctx.kit`).
 - Session files kept by the old built-in provider's state dir do not carry over: this provider keeps its own state under `<dirname(WOLF_DEN)>/claude-subscription/<basename(WOLF_DEN)>/`, so earlier conversations start fresh.
 - The engine adapter's `claude` child gets the plug-in env (the manifest's `requiredEnv` and `optionalEnv`, which include `PATH`, `HOME`, proxy and certificate variables). SDK lookup still reads `NODE_PATH` from the host process.
+- The manifest declares `"ownCredentials": true`, so a wolfpack that honours it starts wolves whose tiers all run on this provider without the Pack's `ANTHROPIC_API_KEY`. The engine adapter also removes API credentials from the `claude` child's env, so the key is never used either way.
 
 ## Develop
 
