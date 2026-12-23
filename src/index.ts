@@ -2,8 +2,6 @@ import { ClaudeAgentSdkAdapter, warmClaudeAgentSdk } from "./adapter.js";
 import type { PluginContext, PluginKit } from "./kit.js";
 import { PROVIDER_ID, claudeStatelessModels, makeStatelessFactory } from "./provider.js";
 
-/** Engine-adapter id (steps that run memory, consolidation and the KB sweep). */
-export const ENGINE_PROVIDER_ID = "claude-subscription-sdk";
 export { PROVIDER_ID };
 
 const factory = makeStatelessFactory(PROVIDER_ID);

@@ -46,7 +46,7 @@
       "claude-subscription"
     ],
     "engineProviders": [
-      "claude-subscription-sdk"
+      "claude-subscription"
     ]
   },
   "dependencies": {

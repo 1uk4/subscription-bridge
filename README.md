@@ -2,8 +2,8 @@
 
 A provider plug-in for Wolfpack. It registers:
 
-- a pi model provider, `claude-subscription`, that talks to Claude through the Claude Agent SDK using a Claude Code login token (`CLAUDE_CODE_OAUTH_TOKEN`);
-- an engine adapter, `claude-subscription-sdk`, for the steps that run memory, consolidation and the KB sweep (structured extraction through the same SDK);
+- a model provider, `claude-subscription`, that talks to Claude through the Claude Agent SDK using a Claude Code login token (`CLAUDE_CODE_OAUTH_TOKEN`);
+- an engine adapter under the same id, `claude-subscription`, for the steps that run memory, consolidation and the KB sweep (structured extraction through the same SDK);
 - a model-picker entry "Claude (subscription)" listing the models the provider serves (no prices).
 
 It is built on `pi-claude-bridge-stateless` (pinned git dependency) and `@anthropic-ai/claude-agent-sdk`. It does not import any `@wolfpack/*` package: the host passes what it needs in `ctx.kit`.
@@ -21,7 +21,7 @@ cd "$PLUGINS/subscription-bridge" && npm ci --omit=dev
 Then:
 
 1. Make `CLAUDE_CODE_OAUTH_TOKEN` available to the wolf (and to hubd if it runs memory steps). `WOLF_DEN` (set by wolfd) tells the provider where to keep its state, under `<dirname(WOLF_DEN)>/claude-subscription/<basename(WOLF_DEN)>/`. `PATH` and `HOME` are passed through to the `claude` child.
-2. wolf.yaml: `plugins: [subscription-bridge]`, and point models at the plug-in's ids: the main tier at provider `claude-subscription`, the smart and fast tiers at provider `claude-subscription-sdk`.
+2. wolf.yaml: `plugins: [subscription-bridge]`, and point models at the plug-in's ids: every tier (main, smart and fast) gets `provider: claude-subscription`. One id serves both roles: subagents run on the tier's model provider, memory and the KB sweep on its engine adapter.
 3. hubd: set `HUBD_PLUGINS=subscription-bridge` (comma-separated for several).
 
 Loading fails with a message naming the plug-in if the token is missing or an id clashes.

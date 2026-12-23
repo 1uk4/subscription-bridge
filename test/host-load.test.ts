@@ -20,21 +20,34 @@ describe.skipIf(!repo || !existsSync(join(root, "dist/index.js")))("host loadPlu
     const host = (p: string) => import(/* @vite-ignore */ join(repo!, "packages/engine/src", p));
     const { loadPlugins, loadedPlugins, pluginCatalog, pluginLabel } = await host("plugins/index.ts");
     const { PROVIDER_FACTORIES } = await host("providers/index.ts");
-    const { warmFor } = await host("providers/adapters/index.ts");
+    const { warmFor, hasAdapter } = await host("providers/adapters/registry.ts");
+    const { resolveModelTable } = await host("models/tiers.ts");
 
     await loadPlugins({ enabled: ["subscription-bridge"], dir, env: { CLAUDE_CODE_OAUTH_TOKEN: "t" } });
 
     expect(loadedPlugins().map((p: any) => [p.id, p.providers, p.engineProviders])).toEqual([
-      ["subscription-bridge", ["claude-subscription"], ["claude-subscription-sdk"]],
+      ["subscription-bridge", ["claude-subscription"], ["claude-subscription"]],
     ]);
     expect(Object.keys(PROVIDER_FACTORIES)).toContain("claude-subscription");
-    expect(pluginLabel("claude-subscription-sdk")).toBe("Claude (subscription)");
+    expect(pluginLabel("claude-subscription")).toBe("Claude (subscription)");
     const [cat] = pluginCatalog();
     expect(cat.provider).toBe("claude-subscription");
     expect(cat.models.length).toBeGreaterThan(0);
     expect(cat.models[0]).toMatchObject({ id: expect.any(String), label: expect.any(String), contextWindow: expect.any(Number) });
     expect(cat.models[0].price).toBeUndefined();
     expect(typeof warmFor("claude-subscription")).toBe("function");
-    expect(typeof warmFor("claude-subscription-sdk")).toBe("function");
+    expect(hasAdapter("claude-subscription")).toBe(true);
+
+    // A wolf.yaml with all three tiers on the one id resolves: main to the pi provider, smart and fast to the engine adapter.
+    const tier = (model: string) => ({ model, provider: "claude-subscription" });
+    const table = resolveModelTable({
+      pack: { main: tier("claude-opus-5-5"), smart: tier("claude-sonnet-5-5"), fast: tier("claude-haiku-5-5"), transport: { local: "api", vps: "api" } },
+      location: "local",
+    });
+    for (const t of ["main", "smart", "fast"] as const) {
+      expect(table.tiers[t].piProvider).toBe("claude-subscription");
+      expect(table.tiers[t].provider).toBe("claude-subscription");
+      expect(table.tiers[t].piModel).toMatch(/^claude-subscription\//);
+    }
   });
 });

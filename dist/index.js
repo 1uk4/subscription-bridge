@@ -514,7 +514,6 @@ var makeStatelessFactory = (id, exec = {}) => (ctx) => {
 };
 
 // src/index.ts
-var ENGINE_PROVIDER_ID = "claude-subscription-sdk";
 var factory = makeStatelessFactory(PROVIDER_ID);
 var index_default = {
   apiVersion: 1,
@@ -537,7 +536,6 @@ var index_default = {
   warm: async (_ctx) => warmClaudeAgentSdk()
 };
 export {
-  ENGINE_PROVIDER_ID,
   PROVIDER_ID,
   index_default as default
 };
