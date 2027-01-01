@@ -1,7 +1,7 @@
 // src/json-extract.ts
 import { z } from "zod";
-function extractJSON(text) {
-  const trimmed = text.trim();
+function extractJSON(text2) {
+  const trimmed = text2.trim();
   const direct = tryParse(trimmed);
   if (direct !== void 0) return direct;
   const matchedFence = trimmed.match(/```(?:json|JSON)?\s*\n?([\s\S]*)\n?```\s*$/);
@@ -261,7 +261,7 @@ var ClaudeAgentSdkAdapter = class {
         "",
         "Please try again. Respond with valid JSON only."
       ].join("\n");
-      const { text, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd, resultError, infraFailure, truncated } = await this.runQuery(
+      const { text: text2, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd, resultError, infraFailure, truncated } = await this.runQuery(
         query,
         systemWithSchema,
         prompt,
@@ -273,7 +273,7 @@ var ClaudeAgentSdkAdapter = class {
       totalCacheWrite += cacheWriteTokens;
       totalCost += costUsd;
       if (truncated) {
-        throw new this.errors.OutputTruncatedError(options.model, options.maxTokens ?? DEFAULT_MAX_TOKENS, text.length);
+        throw new this.errors.OutputTruncatedError(options.model, options.maxTokens ?? DEFAULT_MAX_TOKENS, text2.length);
       }
       if (resultError && infraFailure) {
         throw new this.errors.LlmInfraError(`claude-agent-sdk: ${resultError}`);
@@ -282,9 +282,9 @@ var ClaudeAgentSdkAdapter = class {
         lastError = new Error(resultError);
         continue;
       }
-      const json = extractJSON(text);
+      const json = extractJSON(text2);
       if (json === null) {
-        lastError = new Error(`Could not extract JSON from response: ${text.slice(0, 200)}`);
+        lastError = new Error(`Could not extract JSON from response: ${text2.slice(0, 200)}`);
         continue;
       }
       const result = schema.safeParse(json);
@@ -397,6 +397,108 @@ function sdkThinkingOptions(level) {
   if (!level) return {};
   if (level === "off") return { thinking: { type: "disabled" } };
   return { thinking: { type: "adaptive" }, effort: effortFor(level) };
+}
+
+// src/limits.ts
+import { createHash } from "node:crypto";
+import { tmpdir } from "node:os";
+var TIMEOUT_MS = 18e3;
+var HOUR = 36e5;
+var FIVE_HOURS = 5 * HOUR;
+var WEEK = 7 * 24 * HOUR;
+var WINDOWS = [
+  ["five_hour", "5 hours", FIVE_HOURS],
+  ["seven_day", "Week", WEEK],
+  ["seven_day_opus", "Opus", WEEK],
+  ["seven_day_sonnet", "Sonnet", WEEK]
+];
+var text = (v) => typeof v === "string" && v.trim() ? v.trim().slice(0, 200) : null;
+function toLimit(id, label, length, window) {
+  const used = window.utilization >= 100 ? window.utilization : window.utilization_precise ?? window.utilization;
+  const reset = typeof window.resets_at === "string" ? Date.parse(window.resets_at) : NaN;
+  const valid = Number.isFinite(reset);
+  return {
+    id: id.slice(0, 200),
+    label,
+    usedPercent: Number.isFinite(used) ? Math.min(100, Math.max(0, used)) : null,
+    startsAt: valid ? new Date(reset - length).toISOString() : null,
+    resetsAt: valid ? new Date(reset).toISOString() : null
+  };
+}
+function toLimits(rateLimits) {
+  const out = WINDOWS.flatMap(([id, label, length]) => rateLimits[id] ? [toLimit(id, label, length, rateLimits[id])] : []);
+  for (const model of Array.isArray(rateLimits.model_scoped) ? rateLimits.model_scoped : []) {
+    const label = text(model?.display_name);
+    if (!label || out.some((l) => l.label.toLowerCase() === label.toLowerCase())) continue;
+    out.push(toLimit(`model:${label.toLowerCase().replace(/\s+/g, "-")}`, label, WEEK, model));
+  }
+  return out.slice(0, 32);
+}
+async function accountId(q) {
+  try {
+    const [init, info] = await Promise.all([q.initializationResult(), q.accountInfo()]);
+    const org = init?.stored_login_organization_uuid;
+    if (!org || !info?.email) return void 0;
+    return createHash("sha256").update(`anthropic:${org}${info.email}`).digest("hex").slice(0, 16);
+  } catch {
+    return void 0;
+  }
+}
+async function readLimits(ctx, seams = {}) {
+  const reading = (status, plan, limits, account) => [
+    { provider: "anthropic", providerLabel: "Anthropic", ...account ? { account } : {}, plan, status, readAt: (/* @__PURE__ */ new Date()).toISOString(), limits }
+  ];
+  const { CLAUDE_CODE_OAUTH_TOKEN: _login, ...env } = claudeChildEnv(ctx.env);
+  let q;
+  let done = false;
+  let endInput = () => {
+  };
+  const inputEnded = new Promise((resolve) => endInput = resolve);
+  async function* noPrompt() {
+    await inputEnded;
+  }
+  const read = async () => {
+    const query = seams.query ?? await loadQuery();
+    if (done) return reading("unavailable", null, []);
+    q = query({
+      prompt: noPrompt(),
+      options: {
+        env,
+        cwd: tmpdir(),
+        tools: [],
+        skills: [],
+        settingSources: [],
+        settings: { autoMemoryEnabled: false },
+        strictMcpConfig: true,
+        persistSession: false,
+        maxTurns: 1
+      }
+    });
+    void (async () => {
+      for await (const _ of q) ;
+    })().catch(() => {
+    });
+    const [usage, account] = await Promise.all([q.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true }), accountId(q)]);
+    if (!usage?.rate_limits_available || !usage.rate_limits) return reading("unavailable", null, []);
+    return reading("ok", text(usage.subscription_type), toLimits(usage.rate_limits), account);
+  };
+  let timer;
+  try {
+    return await Promise.race([
+      read(),
+      new Promise((resolve) => timer = setTimeout(() => resolve(reading("unavailable", null, [])), seams.timeoutMs ?? TIMEOUT_MS))
+    ]);
+  } catch {
+    return reading("unavailable", null, []);
+  } finally {
+    done = true;
+    clearTimeout(timer);
+    endInput();
+    try {
+      q?.close?.();
+    } catch {
+    }
+  }
 }
 
 // src/provider.ts
@@ -533,6 +635,8 @@ var index_default = {
       }))
     }
   ],
+  /** Plan limits of this machine's Claude Code login; see limits.ts. */
+  limits: (ctx) => readLimits(ctx),
   warm: async (_ctx) => warmClaudeAgentSdk()
 };
 export {

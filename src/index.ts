@@ -1,5 +1,6 @@
 import { ClaudeAgentSdkAdapter, warmClaudeAgentSdk } from "./adapter.js";
 import type { PluginContext, PluginKit } from "./kit.js";
+import { readLimits } from "./limits.js";
 import { PROVIDER_ID, claudeStatelessModels, makeStatelessFactory } from "./provider.js";
 
 export { PROVIDER_ID };
@@ -24,5 +25,7 @@ export default {
       })),
     },
   ],
+  /** Plan limits of this machine's Claude Code login; see limits.ts. */
+  limits: (ctx: { env: Record<string, string> }) => readLimits(ctx),
   warm: async (_ctx: { env: Record<string, string> }) => warmClaudeAgentSdk(),
 };

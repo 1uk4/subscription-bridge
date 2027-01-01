@@ -4,7 +4,8 @@ A provider plug-in for Wolfpack. It registers:
 
 - a model provider, `claude-subscription`, that talks to Claude through the Claude Agent SDK using a Claude Code login token (`CLAUDE_CODE_OAUTH_TOKEN`);
 - an engine adapter under the same id, `claude-subscription`, for the steps that run memory, consolidation and the KB sweep (structured extraction through the same SDK);
-- a model-picker entry "Claude (subscription)" listing the models the provider serves (no prices).
+- a model-picker entry "Claude (subscription)" listing the models the provider serves (no prices);
+- a `limits` hook that reports the plan limits (5 hours, week, per model).
 
 It is built on `pi-claude-bridge-stateless` (pinned git dependency) and `@anthropic-ai/claude-agent-sdk`. It does not import any `@wolfpack/*` package: the host passes what it needs in `ctx.kit`.
 
@@ -25,6 +26,10 @@ Then:
 3. hubd: set `HUBD_PLUGINS=subscription-bridge` (comma-separated for several).
 
 Loading fails with a message naming the plug-in if the token is missing or an id clashes.
+
+## Plan limits
+
+The hook runs a `claude` child with `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` removed, because the CLI reports no plan limits with them. It therefore reads **the Claude Code login of the user the host runs as** (`claude` then `/login`), which may be a different account from the token's. Without a login the reading is `unavailable`. Like any `claude` run, it may refresh that login's stored access token. No prompt is sent. The SDK method is experimental: re-check it when bumping the SDK.
 
 ## Requirements
 
