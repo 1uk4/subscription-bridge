@@ -39,7 +39,7 @@ export interface ClaudeAgentSdkAdapterOptions {
   query?: QueryFn;
 }
 
-// Child-process env hardening, matching pi-claude-bridge-stateless: keep the one-shot call
+// Child-process env hardening, matching src/stateless/env.ts: keep the one-shot call
 // isolated from claude.ai MCP servers and auto-compaction.
 const CC_CHILD_ENV = {
   ENABLE_CLAUDEAI_MCP_SERVERS: "0",
