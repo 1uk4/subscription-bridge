@@ -139,6 +139,13 @@ describe("provider factory", () => {
     expect(built.find((m) => m.id === "claude-haiku-5-5")!.name).toBe("n 1M");
     expect(built.map((m) => m.id).slice(0, 2)).toEqual(["claude-opus-5-5", "claude-opus-4-6"]); // opus first, newest first
   });
+
+  it("gives claude-fable-5-2 a 1M context window, and an unlisted model 200K", () => {
+    const base = { name: "n", reasoning: true, input: ["text"], maxTokens: 1000 };
+    const built = buildSubscriptionModels(["claude-fable-5-2", "claude-fable-9-9"].map((id) => ({ ...base, id })));
+    const win = Object.fromEntries(built.map((m) => [m.id, m.contextWindow]));
+    expect(win).toEqual({ "claude-fable-5-2": 1_000_000, "claude-fable-9-9": 200_000 });
+  });
 });
 
 describe("withFreshSystemPrompt", () => {
