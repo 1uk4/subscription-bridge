@@ -7,7 +7,7 @@ A provider plug-in for Wolfpack. It registers:
 - a model-picker entry "Claude (subscription)" listing the models the provider serves (no prices);
 - a `limits` hook that reports the plan limits (5 hours, week, per model).
 
-It is built on `pi-claude-bridge-stateless` (pinned git dependency) and `@anthropic-ai/claude-agent-sdk`. It does not import any `@wolfpack/*` package: the host passes what it needs in `ctx.kit`.
+It is built on `@anthropic-ai/claude-agent-sdk`. The stateless provider in `src/stateless/` is included here (taken from pi-claude-bridge, MIT; see NOTICE), not a dependency. It does not import any `@wolfpack/*` package: the host passes what it needs in `ctx.kit`.
 
 ## Install (on the host that runs the wolf)
 

@@ -1,7 +1,8 @@
 This package is licensed under the GNU Affero General Public License v3 (see LICENSE).
 
-It uses pi-claude-bridge-stateless (npm dependency, installed from git) and contains a small copy of its model-table policy
-(the family ordering and the 1M-context id list in src/provider.ts). pi-claude-bridge is by Eli Dickinson, MIT licensed:
+It includes code from pi-claude-bridge (https://github.com/elidickinson/pi-claude-bridge): the stateless provider and the
+files it needs in src/stateless/, their tests in test/stateless/, and a small copy of the model-table policy (the family
+ordering and the 1M-context id list in src/provider.ts). pi-claude-bridge is by Eli Dickinson, MIT licensed:
 
 MIT License
 

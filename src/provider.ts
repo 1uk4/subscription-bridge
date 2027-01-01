@@ -1,13 +1,13 @@
 /**
  * Pi model provider on the Claude Code subscription transport: each model round is one short-lived Agent SDK query over a
- * resumable session file (no parked child), driven by `pi-claude-bridge-stateless` (a git-pinned dependency).
+ * resumable session file (no parked child), driven by `./stateless/`.
  *
  * State lives next to the wolf's den, not in it: `<dirname(WOLF_DEN)>/<provider id>/<basename(WOLF_DEN)>/` holds `sessions/`
  * (the fixed CLI cwd and every session file) and `debug.log`. With WOLF_DEN unset the factory throws (never guess a cwd).
  * `forget(id)` deletes one conversation's session files; `dispose()` kills in-flight queries.
  */
 import { loadQuery } from "./adapter.js";
-import { createStatelessProvider } from "pi-claude-bridge-stateless/stateless";
+import { createStatelessProvider } from "./stateless/index.js";
 import { mkdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { getModels } from "@earendil-works/pi-ai/compat";
@@ -22,9 +22,9 @@ type ProviderFactory = (ctx: PluginContext) => { provider: any; forget?: (sid: s
  */
 export const NO_TOOL_SEARCH = { ENABLE_TOOL_SEARCH: "false" } as const;
 
-// Model table policy (ONE_M = the bridge's MEASURED_ONE_M, FAMILY_ORDER, rank): a COPY of pi-claude-bridge-stateless's models.ts
-// (the package exports only ./stateless, so it cannot be imported). KEEP IN SYNC with it when the bridge is bumped.
-// Dropped on purpose: the bridge's PLAN_GATED_ONE_M (claude-opus-4-6, claude-sonnet-4-6): they are 200K here, not 1M.
+// Model table policy (ONE_M = upstream's MEASURED_ONE_M, FAMILY_ORDER, rank): a COPY from pi-claude-bridge's models.ts
+// (see NOTICE).
+// Dropped on purpose: upstream's PLAN_GATED_ONE_M (claude-opus-4-6, claude-sonnet-4-6): they are 200K here, not 1M.
 const FAMILY_ORDER = ["fable", "opus", "sonnet", "haiku"];
 const rank = (id: string) => {
   const [, family, major, minor] = id.split("-");
@@ -81,7 +81,7 @@ export interface ClaudeStatelessSeams {
 }
 
 /**
- * The bridge resumes a deterministic Claude session every round and sends `systemPrompt` (a plain string: plan.system).
+ * The stateless provider resumes a deterministic Claude session every round and sends `systemPrompt` (a plain string: plan.system).
  * The SDK's default for a bare string is `snapshot: true`: the first request's prompt is recorded and replayed verbatim on
  * every resume, so a changed persona (AGENTS.md) is ignored until compaction (sdk.d.ts, `systemPrompt`: "use
  * { type: 'custom', prompt, snapshot: false } to opt it out"). Wrap the query so the prompt is sent fresh every round:
@@ -99,8 +99,8 @@ export const withFreshSystemPrompt = (queryFn: (args: any) => any) => (args: any
 };
 
 /**
- * The host's Agent SDK `query`, loaded lazily (the bridge's own SDK import is stubbed in the bundle, so the engine gets it
- * from the engine's loader, which is async). The bridge only iterates the result and calls close(), so a deferred
+ * The host's Agent SDK `query`, loaded lazily (through the engine's loader, which is async, instead of
+ * the stateless provider's own static SDK import). The stateless provider only iterates the result and calls close(), so a deferred
  * proxy is enough.
  */
 export const lazySdkQuery =
@@ -116,7 +116,7 @@ export const lazySdkQuery =
     // A load failure with close() before anyone iterates would be an unhandled rejection (can crash wolfd). The failure
     // still reaches the iterator: `await started` below rethrows it.
     started.catch(() => {});
-    // Only what pi-claude-bridge-stateless v0.9.3 uses (asyncIterator, close): a bridge upgrade needs a check here.
+    // Only what src/stateless/provider.ts uses (asyncIterator, close): a change there needs a check here.
     return {
       async *[Symbol.asyncIterator]() {
         const q = await started;
@@ -133,7 +133,7 @@ export const lazySdkQuery =
     };
   };
 
-/** Seams carrying the host's Agent SDK `query` (the bridge's own import is stubbed in the bundle). The factory wraps it with withFreshSystemPrompt; this only injects it. */
+/** Seams carrying the host's Agent SDK `query` (used instead of the stateless provider's default import). The factory wraps it with withFreshSystemPrompt; this only injects it. */
 export const claudeStatelessSdkSeams = (queryFn: unknown): ClaudeStatelessSeams => ({
   queryFn: queryFn as ClaudeStatelessSeams["queryFn"],
 });
@@ -169,8 +169,8 @@ export const makeStatelessFactory =
     };
     const seams = (ctx.seams?.[id] ?? {}) as ClaudeStatelessSeams;
     const { sessionDir, debugLogPath } = claudeStatelessPaths(ctx, id);
-    // The bridge does not create the CLI cwd: with a missing folder the first round fails with a misleading "native binary
-    // failed to launch" (spawn ENOENT). Create it here (found in the live smoke test; report upstream).
+    // The stateless provider does not create the CLI cwd: with a missing folder the first round fails with a misleading "native binary
+    // failed to launch" (spawn ENOENT). Create it here (found in the live smoke test).
     try {
       mkdirSync(sessionDir, { recursive: true });
     } catch (e) {
@@ -188,11 +188,11 @@ export const makeStatelessFactory =
       queryFn: ctx.kit.rewriteTurnLimit(withFreshSystemPrompt(withExecOptions((seams.queryFn ?? lazySdkQuery()) as (args: any) => any, execOpts))) as never,
     });
     ctx.kit.guardStreams(handle.provider as never);
-    // Logs the SDK's final message for a round the bridge dropped a tool call in.
+    // Logs the SDK's final message for a round the stateless provider dropped a tool call in.
     const p = handle.provider as any;
     // pi's agent loop calls streamSimple (compat.js streamSimple -> provider.streamSimple); stream() is the non-simple entry.
-    // The bridge aliases both to one function today, but each is wrapped on its own so neither bypasses the net nor changes
-    // the other's signature if the bridge ever splits them.
+    // The stateless provider aliases both to one function today, but each is wrapped on its own so neither bypasses the net nor changes
+    // the other's signature if it ever splits them.
     p.stream = ctx.kit.withRoundRetry(p.stream.bind(p), undefined, (sid: string) => handle.forget(sid));
     p.streamSimple = ctx.kit.withRoundRetry(p.streamSimple.bind(p), undefined, (sid: string) => handle.forget(sid));
     return { provider: handle.provider as never, forget: (sid) => void handle.forget(sid), dispose: () => void handle.dispose() };
