@@ -34,6 +34,7 @@ const rank = (id: string) => {
 const ONE_M = new Set([
   "claude-fable-5",
   "claude-fable-5-1",
+  "claude-fable-5-2",
   "claude-opus-5-6",
   "claude-sonnet-5-6",
   "claude-opus-5-5",
