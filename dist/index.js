@@ -635,6 +635,7 @@ var index_default = {
       }))
     }
   ],
+  limitsProvider: { provider: "anthropic", providerLabel: "Anthropic" },
   /** Plan limits of this machine's Claude Code login; see limits.ts. */
   limits: (ctx) => readLimits(ctx),
   warm: async (_ctx) => warmClaudeAgentSdk()
