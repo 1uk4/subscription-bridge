@@ -4,7 +4,8 @@
  *
  * State lives next to the wolf's den, not in it: `<dirname(WOLF_DEN)>/<provider id>/<basename(WOLF_DEN)>/` holds `sessions/`
  * (the fixed CLI cwd and every session file) and `debug.log`. With WOLF_DEN unset the factory throws (never guess a cwd).
- * `forget(id)` deletes one conversation's session files; `dispose()` kills in-flight queries.
+ * No `forget` for the host: a finished conversation may get another message, and resuming its file keeps the prompt cache, so
+ * only the idle sweep (one day) deletes it. A round retry still deletes at once. `dispose()` kills in-flight queries.
  */
 import { loadQuery } from "./adapter.js";
 import { createStatelessProvider } from "./stateless/index.js";
@@ -14,7 +15,7 @@ import { getModels } from "@earendil-works/pi-ai/compat";
 import type { PluginContext } from "./kit.js";
 
 export const PROVIDER_ID = "claude-subscription";
-type ProviderFactory = (ctx: PluginContext) => { provider: any; forget?: (sid: string) => void; dispose?: () => void };
+type ProviderFactory = (ctx: PluginContext) => { provider: any; dispose?: () => void };
 
 /**
  * ENABLE_TOOL_SEARCH=false: the provider runs claude with `tools: []`, which removes ToolSearch, yet Claude Code still
@@ -181,6 +182,7 @@ export const makeStatelessFactory =
       id,
       models: (seams.models ?? claudeStatelessModels(ctx, id)) as never,
       sessionDir,
+      sessionTtlDays: 1,
       env: { ...ctx.env, ...NO_TOOL_SEARCH },
       debug: true,
       continuePrompt: ctx.kit.continuePrompt,
@@ -196,5 +198,5 @@ export const makeStatelessFactory =
     // the other's signature if it ever splits them.
     p.stream = ctx.kit.withRoundRetry(p.stream.bind(p), undefined, (sid: string) => handle.forget(sid));
     p.streamSimple = ctx.kit.withRoundRetry(p.streamSimple.bind(p), undefined, (sid: string) => handle.forget(sid));
-    return { provider: handle.provider as never, forget: (sid) => void handle.forget(sid), dispose: () => void handle.dispose() };
+    return { provider: handle.provider as never, dispose: () => void handle.dispose() };
   };

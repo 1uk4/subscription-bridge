@@ -1892,6 +1892,7 @@ var makeStatelessFactory = (id, exec = {}) => (ctx) => {
     id,
     models: seams.models ?? claudeStatelessModels(ctx, id),
     sessionDir,
+    sessionTtlDays: 1,
     env: { ...ctx.env, ...NO_TOOL_SEARCH },
     debug: true,
     continuePrompt: ctx.kit.continuePrompt,
@@ -1903,7 +1904,7 @@ var makeStatelessFactory = (id, exec = {}) => (ctx) => {
   const p = handle.provider;
   p.stream = ctx.kit.withRoundRetry(p.stream.bind(p), void 0, (sid) => handle.forget(sid));
   p.streamSimple = ctx.kit.withRoundRetry(p.streamSimple.bind(p), void 0, (sid) => handle.forget(sid));
-  return { provider: handle.provider, forget: (sid) => void handle.forget(sid), dispose: () => void handle.dispose() };
+  return { provider: handle.provider, dispose: () => void handle.dispose() };
 };
 
 // src/index.ts
